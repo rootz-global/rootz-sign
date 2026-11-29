@@ -35,6 +35,7 @@ Non-goals: custody, key export, server-side signing (corpid DECISIONS-v1.5.md:16
 - **Name and home: a new version of rootz-sign.** "It really is a new version; let's move the estate forward." Branch `v2` of `rootz-global/rootz-sign`. v1 (Ed25519 key published in DNS) remains a signer type for personal and domain signing.
 - **D4 (open). The verbs and their meanings** (section 4). Wording to be reviewed by counsel before any customer uses `sign`.
 - **D5 (open). Whether the D44 grant should be reissued** as a structured Authorization with a title and an explicit scope for signing documents (section 3). Needs the D36 Safe at 2 of 3.
+- **D7 (open, after the spike). The bytes the device handles:** ASCII seal (readable on an explorer, unreadable as hex on a Trezor One) or a compact binary encoding of the same fields (the file hash appears verbatim on the device). Section 5a.
 - **D6 (open). The Ledger tonight:** a new Safe grant to the Ledger key, or a delegation from D44 (precedent: D44 to 0x3f07 on 2026-07-18), or the Identity route (section 3, step 3).
 
 ## 3. Authority: where we are, and how this moves it forward
@@ -109,6 +110,20 @@ Derived facts never enter signed bytes (AUTHORITY-INTERFACE §3.7).
 - The Trezor shows the recipient, amount and fee, and the data as a size and hex. **The person reads the act in the app's window** (the full sentence, for whom, the file names and hashes), opened at the moment the device asks. To measure in the spike: the exact screens and button presses on the Trezor One.
 - **Optional: a message signature** (EIP-191 `personal_sign` over the seal) when no chain write is wanted. The Trezor One shows the seal's own text (245 bytes is a few screens; it refuses more than 1024).
 - `authorize` lines for keys keep their existing form (Rootz-ASK `orders/deploy/anchor-lines.mjs:27`, verified by `orders/packages/verifier/src/anchor.ts:31-71`).
+
+## 5a. Using the device: what a Trezor One person can and cannot see
+
+Steven (2026-11-29): "I have been unlocking the trezor using the trezor app to supply the unlock request. Can your app ask for the pin pad?" and "On the trezor I just see hex. There is really no way for me to know what I sign at the time of signing ... I have a Trezor Model One."
+
+**Unlock: the app draws the PIN pad.** A Trezor One shows its scrambled digits only on its own screen. The host shows a blank 3x3 grid; the person clicks the positions that match the digits on the device; the app sends the positions (trezorlib `pin_callback` on `PinMatrixRequest`; `@trezor/connect` `ui-request_pin`). The host never learns the PIN, because the layout changes on every request. The app keeps no PIN, logs no positions, and never asks the AI to enter one. Trezor Suite is no longer needed to unlock. Passphrase (Steven has none) is a later addition.
+
+**Signing: the device does not show meaning.** On a Trezor One, transaction data (and, in Steven's experience, our messages) appear as hex. So the honest description of what the device confirms is: this key, this recipient, this amount, this fee, these bytes. The meaning (the act, for whom, which documents) can only be read on the host. That puts the host app in the trust path, and the design says so instead of hiding it:
+
+1. **The app is where the person reads; the device is where the person authorizes.** At the moment the device asks, the app's window shows the act in full words, for whom, the file names and their hashes, and a picture of the screens the device is about to show, in the same hex, page by page.
+2. **Make what the device shows comparable.** If the seal is ASCII text, the device shows the hex of the letters ("98ad" appears as "39386164"), which no person can compare. The spike tests a compact binary encoding of the same fields, so that the file hash appears on the device verbatim and the person can match its first characters against the file's hash in the app. The readable seal (section 4) stays the meaning; the binary form, if chosen, is a lossless encoding of it, decoded identically by app and validator. Decided after the spike by press count and comparability (D7).
+3. **Few screens.** Fewer bytes on the device means fewer presses and a check the person will actually do. Target: the whole act in about five presses.
+4. **Record the quality of the control.** The receipt states what the device could display (`device.display: "hex"` for a Trezor One) and that the person read the act on the host. The validator reports it as a measurement ("the signer's device showed hex; the act was read on the signing app") rather than implying the device confirmed the words. Better devices raise the grade: Trezor Model T / Safe 3 / Safe 5 and Ledger with clear signing can show text or typed fields (EIP-712); each device adapter declares what it can display, and the receipt records it.
+5. **Later: a second screen.** The app can show a QR code of the seal so the person checks it on their phone against the public validation page before pressing confirm. This removes the single-host trust for people who want it.
 
 ## 6. The receipt
 
@@ -214,6 +229,26 @@ Missing everywhere: a direct hardware-wallet driver (corpid and V6 reach the Tre
 - **Phase 2, at home.** Ledger adapter on the same vectors. Decide D6.
 - **Phase 3, authority forward.** `authorize` act: the root issues a structured Authorization (subject, title, scope, period) on chain, which is corpid E1; validator level 2. Decide D5 and reissue the D44 grant if Steven chooses. `init` for a new company; a second company's test instance with nothing Rootz-specific hardcoded; installer.
 - **Phase 4.** Identity with rivets (level 3), `revoke` (E2), V6 import and data-wallet packaging.
+
+## 10a. Spike results (2026-11-29, Trezor One "sks1", fw 1.13.1, Windows 11)
+
+Nothing was broadcast; every signature was made and thrown away. Script: PC scratchpad `spike_trezor.py`.
+
+| Test | Bytes | Device confirms (Steven's count / button requests logged) |
+|---|---|---|
+| Unlock with the app's own PIN pad (Tk 3x3 grid, trezorlib `pin_callback`) | n/a | Worked first time; the Trezor Suite app was not needed |
+| 1. EIP-191 message, ASCII seal | 245 | 8 confirms / 9 requests (the hello world at 865 bytes took about 20) |
+| 2. Transaction to self, 0 POL, data = ASCII seal | 245 | 5 confirms / 5 requests, including amount and fee |
+| 3. Transaction to self, 0 POL, data = binary seal (hash first) | 90 | 5 confirms / 5 requests |
+
+Findings:
+
+- **The default act (one transaction) costs 5 confirms, whatever the data length.** The Trezor One shows a fixed preview of transaction data, so on a transaction, length changes neither the presses nor what the person can check. The message path grows with length (about one confirm per 30 bytes).
+- **The PIN pad belongs in the app.** Steven no longer needs Trezor Suite to unlock.
+- **Python (trezorlib 0.20.2): everything worked**, unlock included. The venv with the Trezor and Ledger libraries (`ledgereth` 0.10, `ledgerblue`, `hidapi`) is 99 MB.
+- **Node (`@trezor/connect` 10.0.1): could not reach the device.** `init` succeeded, then `Transport_Missing` with `NodeUsbTransport`, even with the native `usb` package added. It probably needs Trezor Bridge or a WinUSB driver on Windows, which is the install friction a third party would hit. Its dependencies are 220 MB, and the Ledger Node HID transports are now deprecated in favour of `@ledgerhq/device-transport-kit-node-hid`.
+- **Recommendation for D3:** Python for the app and the device adapters; JavaScript for the validator (browser page plus Node CLI), both held to one set of test vectors.
+- **Still to learn (D7):** whether the start of the file hash (`98ad0ea7`) was visible on the device's data screen in test 3.
 
 ## 11. Risks and open questions
 
