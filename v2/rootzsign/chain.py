@@ -12,7 +12,8 @@ CHAINS = {
     137: {"name": "Polygon", "symbol": "POL",
           "read": ["https://node.rootz.global/"],
           "send": ["https://node.rootz.global/"],
-          "public_reader": None,
+          # node.rootz.global's GET door (rootz-wrapped-node 92ed2a0): read by block, signed, proof in the body.
+          "public_reader": "https://node.rootz.global/tx/{block}/{tx}",
           "min_prio": 30 * 10**9, "min_max_fee": 0, "block_secs": 2},
 }
 HEADERS = {"content-type": "application/json", "user-agent": "rootz-sign/2"}

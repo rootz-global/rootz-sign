@@ -104,7 +104,7 @@ def wait_and_read_back(cid, tx_hash, signer, b, timeout=600):
         store.log("anchor-mismatch", seal_id=S.seal_id(b), tx=tx_hash, block=blk, problems=problems)
         raise ActError("read back from block %d does not match: %s" % (blk, "; ".join(problems)))
     anchor = {"chain_id": cid, "block": blk, "tx": tx_hash, "block_time": _iso(ts),
-              "public_reader": c["public_reader"].format(tx=tx_hash) if c["public_reader"] else None}
+              "public_reader": c["public_reader"].format(tx=tx_hash, block=blk) if c["public_reader"] else None}
     if cid == 137:
         anchor["node_witness"] = try_witness(tx_hash)
     return anchor

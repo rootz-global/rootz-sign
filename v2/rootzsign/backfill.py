@@ -48,7 +48,7 @@ def run(args):
         data = bytes.fromhex(tx["input"][2:])
         sid = "sha256:" + hashlib.sha256(data).hexdigest()
         anchor = {"chain_id": a["chain_id"], "block": blk, "tx": a["tx"], "block_time": _iso(ts),
-                  "to": tx["to"], "public_reader": (chain.CHAINS[a["chain_id"]]["public_reader"] or "").format(tx=a["tx"]) or None}
+                  "to": tx["to"], "public_reader": (chain.CHAINS[a["chain_id"]]["public_reader"] or "").format(tx=a["tx"], block=blk) or None}
         r = {"format": "rootz-sign/2 receipt", "seal_kind": "legacy-text", "seal_id": sid, "seal_hex": "0x" + data.hex(),
              "seal_text": data.decode("utf-8", "replace"), "act": a["act"], "act_meaning": None,
              "files": a.get("files", []), "manifest": None, "signer": D44, "anchors": [anchor],
