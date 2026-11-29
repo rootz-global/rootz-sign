@@ -1,0 +1,227 @@
+# rootz-sign v2: design (draft 3, 2026-11-29)
+
+Status: DRAFT. Decisions D1, D2 and the name are Steven's (2026-11-29). D3 waits on a spike; D4 to D6 are open. Nothing is built yet.
+
+Read first: corpid `docs/AUTHORITY-INTERFACE.md` (vocabulary: Root, Identity, Rivet, Authorization, Scope, As-of) and `docs/LANGUAGE.md` (claims discipline). This design uses their words with their meanings.
+
+## 1. What we are building, and what signing means
+
+**The easy button.** A small app beside any AI (ChatGPT in a browser, Claude in VS Code). Pick a file. The app hashes it and shows, in plain words, what you are about to sign and for whom. You confirm once on your hardware wallet. One transaction from your key binds the act to the chain, and the block number is recorded. You get a small receipt. Anyone can later upload the file and the receipt to any AI, which checks them with a public validation tool. The app keeps a record of everything you have signed.
+
+Steven (2026-11-29): "an application that runs locally that can sign, produce the proper output, and then can be easily validated by uploading the file into an AI ... It should keep a record of what's been done." "We need to be efficient in the amount of information we request signing on the blockchain ... The last transaction we did required almost 20 button pushes on my Trezor." "Be careful with your LLM models that don't understand what it means to sign a document. Remember, no one has a corp ID authority. So this is not something that's really ever been done properly before."
+
+**Signing is not hashing.** Four different things get confused, and this product must keep them apart:
+
+| Evidence | Proves | Does not prove |
+|---|---|---|
+| A hash on chain | These exact bytes existed no later than this block | Who meant anything by it |
+| A signature by a key | This key signed these bytes | Who held the key; that a company stands behind it |
+| The act stated in the signed bytes | What the signer declared they were doing (signing, acknowledging, timestamping) and for whom | That they had the right to |
+| An Authorization in force at that moment | The corporation, through its own root, allowed this signer to do this kind of act then | Who physically held the device; that the document's contents are true |
+
+A corporate signature needs all four. A timestamp needs only the first. The previous draft of this design reduced the seal to file hashes and lost the act and the "for whom"; that would have turned a corporate signature into a timestamp. The seal below keeps them, in a few bytes.
+
+**Why it has not been done properly before.** Companies sign documents with e-signature services that attest a person clicked, not that the corporation authorized that person for that act at that moment. Corporate authority today lives in board minutes and org charts that a recipient cannot check. CorpID's position is that the corporation creates its own digital name and root, and authorizes signers from that root, on chain, so that "who authorized it" is checkable by anyone as of the moment of the act. No company, Rootz included, has that fully built yet (section 3). This product is where that authority gets used, one signed act at a time.
+
+Relationship to Desktop V6: the data wallet remains the rich, encrypted, shareable document and the long-term home. This is the easy button first. It stays small and separate (D1), writes receipts V6 can import and show, and uses the same chain, node, Identity and rivet model (V6 `packages/identity-provider` already does rivet add/remove), so V6 can bundle it later.
+
+Non-goals: custody, key export, server-side signing (corpid DECISIONS-v1.5.md:167), access control (position H10a). We do not issue identities; the owner creates them and the corporation authorizes them.
+
+## 2. Decisions
+
+- **D1. Standalone small app, not inside V6.** Steven, 2026-11-29. Amend corpid AUTHORITY-INTERFACE.md (V2 "local signing", lines 252, 306) to say the tool is rootz-sign v2, callable from V6.
+- **D2. The signed bytes are readable text with a fixed header, kept short.** Steven chose readable text + header, then set efficiency as a requirement. Section 4.
+- **D3. Language: spike both first.** Python (trezorlib, proven) vs Node (`@trezor/connect`, `@ledgerhq/hw-app-eth`). Section 10.
+- **Name and home: a new version of rootz-sign.** "It really is a new version; let's move the estate forward." Branch `v2` of `rootz-global/rootz-sign`. v1 (Ed25519 key published in DNS) remains a signer type for personal and domain signing.
+- **D4 (open). The verbs and their meanings** (section 4). Wording to be reviewed by counsel before any customer uses `sign`.
+- **D5 (open). Whether the D44 grant should be reissued** as a structured Authorization with a title and an explicit scope for signing documents (section 3). Needs the D36 Safe at 2 of 3.
+- **D6 (open). The Ledger tonight:** a new Safe grant to the Ledger key, or a delegation from D44 (precedent: D44 to 0x3f07 on 2026-07-18), or the Identity route (section 3, step 3).
+
+## 3. Authority: where we are, and how this moves it forward
+
+The chain we used for the MassTech RFI, stated honestly in CorpID's terms:
+
+```
+Legal anchor   Rootz Corp., Delaware 3246351; SEC CIK 0002143583; the D36 address is the
+               SEC-registered DBA digital name                       [legal, public record]
+Root           D36 Safe 0xD36A...1664 on Ethereum, 2 of 3 owners     [crypto, checkable]
+Grant          Safe tx 0x0b3a642b... (17 Jul 2026): "The wallet 0xD447... is authorized
+               for secure messages by Rootz corp. until july 17 2027"
+               -> English on chain: TEXT-PARSED, never counted as a structured Authorization
+               -> no title; scope "secure messages", which a recipient may or may not read
+                  as covering "signing an RFI response"
+Subject        0xD447... a bare key on a Trezor (in CorpID terms a rivet, not an Identity)
+Act            EIP-191 signature + Polygon anchor                    [crypto, checkable]
+```
+
+That is real and checkable today, and better than anything an e-signature service gives. It also falls short of CorpID's own contract in three ways, and the validator must say so rather than paper over them: the grant is text-parsed; its scope does not name signing documents; and it binds a device key, so a new device (the Ledger tonight) needs a new grant.
+
+The product works at whatever level a signer has, says which level it is, and offers the next step:
+
+| Level | What the signer has | What the receipt can show | Who is here |
+|---|---|---|---|
+| 0. Self | A key, no corporation | "Signed by this key." Corporate authority: none claimed | Any new user, day one |
+| 1. Text grant | The corporation's root sent an English grant to the key | Authority: text-parsed, root and threshold checked, scope as written | Rootz today |
+| 2. Structured Authorization | A machine-readable Authorization (subject, title, scope, period) from the root | Authority: structured, scope matched to the act, as of the block | Next (corpid E1/E3) |
+| 3. Identity with rivets | The Authorization names the person's Identity; the Trezor and the Ledger are rivets of it | As level 2, and the device can change without a new corporate grant | Target (AUTHORITY-INTERFACE §1.2, §3.4) |
+
+Moving forward means: ship level 0 and level 1 now (that is where every real user is), make the validator report the level honestly, and use this product to build levels 2 and 3 rather than waiting for them. Concretely: the `authorize` act in this app becomes the way a root issues a structured grant (Phase 3), which is corpid's unbuilt E1.
+
+## 4. The seal: what the key signs
+
+The **seal** is the exact byte string the key signs and anchors. It carries the act, for whom, and the documents. Nothing else:
+
+```
+rootz-sign/2 sign
+for corp:rootz:0xD36AAf65a91bB7dc69942cF6B6d1dBa4Ef171664
+sha256:98ad0ea7ec73926de6fbcd0ec60b7b31d53b123270d36aa9769c48463d9a46e0
+sha256:ae7a3f18774f5c318d0869a2cd0b71f1fc75aae2e899a10bf26a9cd26c75f05f
+MassTech RFI 2027-JAII-02
+```
+
+235 bytes, instead of 865. Rules:
+
+- **Line 1, the act:** `rootz-sign/2 <verb>`. Each verb has one published meaning, in full words, in this spec (D4). The app shows the full sentence before the device asks; the receipt carries it; the validator regenerates it from the verb, so the short form and the long form cannot drift.
+  - `sign`: "I, acting for the corporation named below under the authority it has given me, sign and adopt the documents with these hashes."
+  - `acknowledge`: "I, acting for the corporation named below, acknowledge receipt of the documents with these hashes. I do not adopt their contents."
+  - `timestamp`: "These documents existed by this block. No act or endorsement is made."
+  - Later, with corpid E1/E2: `authorize`, `revoke`.
+- **Line 2, for whom:** `for <corporate digital name>` (corpid form `corp:<slug>:<root address>`), or `for self` at level 0. It is in the signed bytes because "on behalf of" is part of the intent, and one key can be authorized by more than one corporation.
+- **Then 1 to 4 lines** `sha256:<64 lowercase hex>`, one per document. More than 4 documents: one hash of a manifest (sorted `sha256  name` lines, LF-terminated), carried in the receipt.
+- **Then at most one label line**, up to 64 printable ASCII characters. It is public forever; the app warns against personal data and lets you leave it out.
+- ASCII, LF between lines, no trailing newline. Id = `sha256:` + SHA-256 of the seal bytes.
+
+**What is deliberately not in the seal**, because the chain already proves it:
+
+| Fact | Where it comes from |
+|---|---|
+| Who signed | The transaction's sender, or EIP-191 recovery |
+| When | The block's timestamp ("no later than") |
+| The Authorization relied on | The root's grant transaction, read on chain; the receipt points to it |
+| File names, a long description | The receipt (declared, not proven) |
+
+Derived facts never enter signed bytes (AUTHORITY-INTERFACE §3.7).
+
+## 5. One act on the device
+
+**Default: one anchor transaction** from the signer key to itself, value 0, data = the seal bytes, on Polygon. A transaction is already signed by the key, so it is the signature and the timestamp at once: one confirmation sequence, about 0.01 to 0.02 POL.
+
+- The Trezor shows the recipient, amount and fee, and the data as a size and hex. **The person reads the act in the app's window** (the full sentence, for whom, the file names and hashes), opened at the moment the device asks. To measure in the spike: the exact screens and button presses on the Trezor One.
+- **Optional: a message signature** (EIP-191 `personal_sign` over the seal) when no chain write is wanted. The Trezor One shows the seal's own text (235 bytes is a few screens; it refuses more than 1024).
+- `authorize` lines for keys keep their existing form (Rootz-ASK `orders/deploy/anchor-lines.mjs:27`, verified by `orders/packages/verifier/src/anchor.ts:31-71`).
+
+## 6. The receipt
+
+A small JSON file that travels with the document (`<file>.rootz.json`), part of the Receipts family ("Logs are for IT. Receipts are for AI."). It is written as description, not as instructions to the reader's AI, so that an AI ingesting it treats it as data:
+
+```json
+{
+  "format": "rootz-sign/2 receipt",
+  "act": "sign",
+  "act_meaning": "I, acting for the corporation named below under the authority it has given me, sign and adopt the documents with these hashes.",
+  "for": "corp:rootz:0xD36AAf65a91bB7dc69942cF6B6d1dBa4Ef171664",
+  "seal": "rootz-sign/2 sign\nfor corp:rootz:0xD36A...\nsha256:98ad...\nsha256:ae7a...\nMassTech RFI 2027-JAII-02",
+  "seal_b64": "...",
+  "seal_id": "sha256:...",
+  "files": [{"name": "MassTech-AI-Challenge-Concept-Paper.pdf", "sha256": "98ad..."}, {"name": "Attachment-A-Signed.pdf", "sha256": "ae7a..."}],
+  "signer": "0xD447EB21E0845B85410bA307D0F9FD7D58Eb44A0",
+  "anchor": {"chain_id": 137, "block": 0, "tx": "0x...", "block_time": "..."},
+  "signature": null,
+  "authority": {
+    "level": 1,
+    "corporation": {"legal_name": "Rootz Corp.", "jurisdiction": "US-DE", "registry_id": "3246351"},
+    "root": {"chain_id": 1, "safe": "0xD36AAf65a91bB7dc69942cF6B6d1dBa4Ef171664"},
+    "grant": {"chain_id": 1, "tx": "0x0b3a642b53a932272d9e101958ba946aa8d88289f57dbda3520a4d58e9aa3f9d", "block": 25555068, "form": "text-parsed"}
+  },
+  "validation": "The validator reads Polygon block <block>, finds transaction <tx>, and compares its sender and data with signer and seal; hashes each file; reads the grant on Ethereum and checks it as of the block's date. Tools: <MCP tool>, <static page>, rootz-sign verify.",
+  "note": "optional longer description; declared, not proven",
+  "device": {"kind": "trezor-one", "path": "m/44'/60'/0'/0/1"}
+}
+```
+
+`seal_b64` is there because copying text between tools has already changed bytes on us (CRLF, a byte-order mark). The validator refuses a receipt whose `seal` and `seal_b64` differ.
+
+## 7. Validation by any AI
+
+The person, or the counterparty, uploads the file and its receipt to an AI. The AI calls the validation tool. Three forms, one source, one set of test vectors: a **public MCP tool and HTTPS endpoint** (beside our other `global.rootz.*` servers); a **single static page** (drop the file and the receipt; it hashes in the browser and reads the chain itself); and the **CLI** (`rootz-sign verify`).
+
+**The tool reports evidence; the recipient decides** (corpid LANGUAGE.md). It never answers "valid" or "verified". It answers, item by item, what is proven, what is not, and what was not examined. Its answer is shaped so that an AI repeating it cannot honestly shorten it to "this is signed by Rootz":
+
+1. **Documents.** Each file's SHA-256 is in the seal (or sealed manifest). Files not supplied: "not examined", not "failed".
+2. **Seal.** `seal` equals `seal_b64`, it parses, the verb is known, and its meaning is restated in full.
+3. **Proof.** Anchor: block read by number, transaction from `signer`, data exactly the seal. And/or signature: EIP-191 recovers to `signer`.
+4. **Authority, as of the block.** The level (0 to 3). For level 1+: the grant succeeded on the named root (`execTransaction` with `ExecutionSuccess`, distinct owners at or above the threshold), names the signer, and was in force at the block's date. Its form (text-parsed or structured). Whether its scope covers the verb: structured scope is matched; text-parsed scope is quoted verbatim and marked "for the recipient to judge".
+5. **Not revoked as of the block.** The root's acts between the grant and the block, scanned for anything touching the key, with coverage reported. Revocation after the block does not undo the act (AUTHORITY-INTERFACE §3.6), and is reported separately as current status.
+6. **Not proven, always listed:** who held the device; that the documents' contents are true; anything in `note`; the legal effect of the act in any jurisdiction.
+
+Historical validity and current permission are reported on different lines. A valid old signature is never presented as current authority.
+
+## 8. The application
+
+```
+rootz-sign v2 (one small install)
+├─ core: hash, seal, receipt, verify
+├─ CLI: every command, --json on all (the AI's interface)
+├─ local page: 127.0.0.1 only, Host-checked (the person's view)
+├─ device adapters: one small process per wallet type, JSON over stdio
+│    trezor (Trezor One today)   ledger (to test at home)   v1 Ed25519 key
+└─ record: ~/.rootz/sign/
+     ledger.jsonl     append-only: hashed, sealed, shown, awaiting-device, signed, broadcast, confirmed, verified
+     receipts/        one receipt per act
+     seals/<id>       exact seal bytes
+     profile.json     who I sign for: corporation, root, grant, level
+```
+
+```
+rootz-sign profile                                     who you sign for, at what level, and the next step up
+rootz-sign seal <file>... --act sign [--label "..."]   hash, build the seal, show the full sentence, size and cost
+rootz-sign anchor <seal-id>                            the app window shows the act; device confirm; decode and check;
+                                                       broadcast; read back by block; write the receipt
+rootz-sign sign <seal-id>                              optional EIP-191 signature instead of or as well as the anchor
+rootz-sign verify <file>... --receipt <r.json>
+rootz-sign import <request.json>                       a request from another AI or person becomes a draft
+rootz-sign history [--json]
+rootz-sign devices
+rootz-sign page
+```
+
+The AI's part: run `seal`, explain the act, run `anchor` up to `awaiting-device`, then read back, verify and send the receipt. The person's part: read the act in the app window and confirm on the device. The app refuses `--act sign` with `for corp:...` when the profile has no grant from that corporation's root, and offers `for self` or `timestamp` instead. It never lets an AI choose the verb silently: the verb is shown in full words and is part of what the person confirms.
+
+Day one: backfill the record with the acts already made (B6, device anchor, E1A, hello world, MassTech RFI), each labelled with the level it actually had.
+
+## 9. What we already have (reuse map)
+
+| Part | Where |
+|---|---|
+| Vocabulary and claims discipline | corpid `docs/AUTHORITY-INTERFACE.md`, `docs/LANGUAGE.md` |
+| Readable, labelled signed bytes; "signing is an act a person takes"; levels that state what they do not establish; validity at signing time | rootz-sign v1 `lib/canonical.mjs:114-124`, `cli.mjs:9-14`, `lib/proof.mjs:35-60`, `lib/verify.mjs:107-127` |
+| Statement package and a working verifier (signature; Safe grant decode, owners at threshold; revocation scan with coverage; anchor read by block; declared-not-proven list) | corpid origin/main `public/hello/statement.json`, `src/hello.js` |
+| Text-parsed grant reading | corpid `src/root-history.js:72-108` |
+| Authorize lines, their parser; as-of authority with `transaction-calldata` hops | Rootz-ASK `orders/deploy/anchor-lines.mjs:27`, `orders/packages/verifier/src/anchor.ts`, `packages/authority/src/index.ts:85-159` |
+| Identity with rivet add/remove | V6 `packages/identity-provider` |
+| Trezor transaction and message signing that worked | PC scratchpad `rfi_anchor.py`, `rfi_sign.py`; Rootz-ASK `pc/acceptance/officer-hello-2026-10-11/anchor/s7_sign.py` |
+| Size check and recover-before-record | therecord `recorder/tools/authorize_recorder_key.mjs:17,31,49` |
+| Append-only ledger with content-addressed files | Rootz-ASK `pc/cc-receipts/cc-receipts.mjs` |
+| Local page on 127.0.0.1 with Host check | rootz-librarian `dashboard/serve.py:109-121` |
+
+Missing everywhere: a direct hardware-wallet driver (corpid and V6 reach the Trezor only through MetaMask), a record of signed acts, a CLI for this act, structured on-chain Authorizations (corpid E1 to E3, "not built").
+
+## 10. Plan
+
+- **Spike (D3), about an hour, Trezor connected.** Node: `@trezor/connect` over Node USB (no Trezor Suite), and an install check of `@ledgerhq/hw-app-eth` + `hw-transport-node-hid`. Python: trezorlib, and a Ledger library install check. On the Trezor: read the D44 address, then send one 235-byte seal as a test transaction (Steven confirms and counts the screens). Compare install size, Trezor One PIN handling, and the press count. Steven picks.
+- **Phase 0.** The spec (seal, verbs, receipt, request) with test vectors from the real events. CLI `profile`, `seal`, `anchor`, `sign`, `verify`, `history`, `devices`, `import` with the Trezor adapter. Backfill. Done when: a new request goes seal, anchor, verify, receipt with no hand-written script, and the validator reports Rootz as level 1, text-parsed, scope "secure messages", for the recipient to judge.
+- **Phase 1.** Local page (file picker, the act in words, one button, history). Static validation page. Public MCP validation tool.
+- **Phase 2, at home.** Ledger adapter on the same vectors. Decide D6.
+- **Phase 3, authority forward.** `authorize` act: the root issues a structured Authorization (subject, title, scope, period) on chain, which is corpid E1; validator level 2. Decide D5 and reissue the D44 grant if Steven chooses. `init` for a new company; a second company's test instance with nothing Rootz-specific hardcoded; installer.
+- **Phase 4.** Identity with rivets (level 3), `revoke` (E2), V6 import and data-wallet packaging.
+
+## 11. Risks and open questions
+
+- **R1. What the Trezor shows for transaction data.** If only size and hex, the act is read in the app's window. Measure in the spike. The EIP-191 option puts the seal's words on the device itself.
+- **R2. Ledger display** for transaction data and personal_sign: untested by us. Phase 2.
+- **R3. Verb wording has legal weight.** `sign` claims adoption on behalf of a corporation. Counsel reviews the meanings (D4) before any customer uses them. Until then the app labels them draft.
+- **R4. Scope mismatch at level 1.** The D44 grant says "secure messages". The validator quotes it and leaves the judgment to the recipient. D5 fixes it properly.
+- **R5. No revocation convention yet** (Rootz-ASK `consent/private/key-management-lineage.md:375`). Until `revoke` exists, the scan reports "review" on anything touching the key.
+- **R6. Validity comes only from the grant**, never from the receipt (v1 `verify.mjs:111-112` falls back to the proof's own window; v2 must not).
+- **R7. An AI shortening the answer.** A validating AI may say "verified". The tool's output leads with the level and the not-proven list, and its wording follows LANGUAGE.md, to make an honest short summary the easy one.
+- **R8. Fix in corpid:** hello.js `:236` and hello.html `:152` say "Ethereum" for the Polygon anchor.
