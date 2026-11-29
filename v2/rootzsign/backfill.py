@@ -1,0 +1,64 @@
+"""Record the CEO-key acts made before rootz-sign/2, reading every byte back from the chain by block number.
+
+These are 'legacy-text' receipts: the seal is the exact text that was anchored (and, where noted, EIP-191 signed).
+The list is Rootz's own history (DESIGN-v2 section 8, 'Day one: backfill'). A third party starts with an empty record.
+"""
+import hashlib
+import json
+
+from . import chain, store
+from .verify import _iso
+
+D44 = "0xD447EB21E0845B85410bA307D0F9FD7D58Eb44A0"
+H_CP = "98ad0ea7ec73926de6fbcd0ec60b7b31d53b123270d36aa9769c48463d9a46e0"
+H_AA = "ae7a3f18774f5c318d0869a2cd0b71f1fc75aae2e899a10bf26a9cd26c75f05f"
+MASSTECH_FILES = [{"name": "MassTech-AI-Challenge-Concept-Paper.pdf", "sha256": H_CP}, {"name": "Attachment-A-Signed.pdf", "sha256": H_AA}]
+
+ACTS = [
+    {"chain_id": 1, "tx": "0x3154ea74b4faaef3d0408f7ac08d06fc6405731ac79a064a639037a83434c1ab", "act": "authorize",
+     "note": "D44 authorizes the Desktop V6 device wallet 0x3f07 as signer of record (2026-07-18)", "signature": None},
+    {"chain_id": 137, "tx": "0xbf1ffd9dcfb382854c68c299c828ee5d6293190193b309493d20987531ee2b45", "block": 94943685, "act": "authorize-lines",
+     "note": "B6: receipts-lab officer keys (rootz-receipts:authorize v1)", "signature": None},
+    {"chain_id": 137, "tx": "0xfc678cf8f2d7100ec9decd621e68e87b1b5ed3c8cf19776e8388964f2de0d18e", "block": 95148420, "act": "authorize-lines",
+     "note": "Mac Archive Free device key (ORD-032)", "signature": None},
+    {"chain_id": 137, "tx": "0x3b70c79188fe130cbde6c77530513d62c379e7c4cf7201a76abcccc150990a87", "block": 95315680, "act": "authorize-lines",
+     "note": "E1A: PC officer + checkpoint keys", "signature": None},
+    {"chain_id": 137, "tx": "0x53bf05b7d4a8af8c97a984dcd28f7429a0523d224656f4616de4aeea19ff1e33", "block": 97941761, "act": "statement",
+     "note": "corpid authorized hello world",
+     "signature": "0x5aac980faf73f817836c3ce015bf4879b1e76707c886b9adb99db46f5e1fc6bf20e1ab2e84d245dc93717dd5eb4fe35b5c09957b8601c52e70797aa7cf60439f1c"},
+    {"chain_id": 137, "tx": "0x292f255b3369c7f06383c41e96fc734142770c60eaebe29556d11971468facb0", "block": 98170206, "act": "statement",
+     "note": "MassTech RFI 2027-JAII-02 signed statement", "files": MASSTECH_FILES,
+     "signature": "0xc8dda997a6bb5246b70a04bfad33d842ce3839679c9337e6d19930cba3d4d27f0d55b5d82d09436ef66f8f3c9570ac1a8895d144080cbda7964298f8c8a063fe1b"},
+    {"chain_id": 1, "tx": "0xf8a9305f3063091a3a26de28ef319bdf69bdf59617ed2e1b1a467261a31ada71", "block": 26521579, "act": "statement",
+     "note": "MassTech RFI: Ethereum witness readable by chat AIs", "files": MASSTECH_FILES, "signature": None},
+]
+
+
+def run(args):
+    prof = store.profile()
+    done = []
+    for a in ACTS:
+        blk = a.get("block")
+        if blk is None:
+            t = chain.rpc(a["chain_id"], "eth_getTransactionByHash", [a["tx"]])
+            blk = int(t["blockNumber"], 16)
+        tx, ts = chain.tx_in_block(a["chain_id"], blk, a["tx"])
+        if tx["from"].lower() != D44.lower():
+            raise SystemExit(f"{a['tx']} is not from D44")
+        data = bytes.fromhex(tx["input"][2:])
+        sid = "sha256:" + hashlib.sha256(data).hexdigest()
+        anchor = {"chain_id": a["chain_id"], "block": blk, "tx": a["tx"], "block_time": _iso(ts),
+                  "to": tx["to"], "public_reader": (chain.CHAINS[a["chain_id"]]["public_reader"] or "").format(tx=a["tx"]) or None}
+        r = {"format": "rootz-sign/2 receipt", "seal_kind": "legacy-text", "seal_id": sid, "seal_hex": "0x" + data.hex(),
+             "seal_text": data.decode("utf-8", "replace"), "act": a["act"], "act_meaning": None,
+             "files": a.get("files", []), "manifest": None, "signer": D44, "anchors": [anchor],
+             "signature": {"scheme": "eip191", "value": a["signature"]} if a["signature"] else None,
+             "authority": prof.get("authority") or {"level": 0},
+             "device": {"kind": "trezor-one", "path": "m/44'/60'/0'/0/1", "display": "hex-24"},
+             "note": a["note"] + " (recorded by backfill from the chain)", "validation": "legacy text seal: compare the anchor's data with seal_hex"}
+        store.save_receipt(sid, r)
+        store.log("backfilled", seal_id=sid, **{k: anchor[k] for k in ("chain_id", "block", "tx", "block_time")}, note=a["note"])
+        done.append({"seal_id": sid, "bytes": len(data), **anchor, "note": a["note"]})
+        print(f"{anchor['block_time']}  {chain.CHAINS[a['chain_id']]['name']:8} {blk:>9}  {len(data):4} B  {a['note']}")
+    if getattr(args, "json", False):
+        print(json.dumps(done, indent=1))
