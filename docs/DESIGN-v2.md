@@ -248,7 +248,13 @@ Findings:
 - **Python (trezorlib 0.20.2): everything worked**, unlock included. The venv with the Trezor and Ledger libraries (`ledgereth` 0.10, `ledgerblue`, `hidapi`) is 99 MB.
 - **Node (`@trezor/connect` 10.0.1): could not reach the device.** `init` succeeded, then `Transport_Missing` with `NodeUsbTransport`, even with the native `usb` package added. It probably needs Trezor Bridge or a WinUSB driver on Windows, which is the install friction a third party would hit. Its dependencies are 220 MB, and the Ledger Node HID transports are now deprecated in favour of `@ledgerhq/device-transport-kit-node-hid`.
 - **Recommendation for D3:** Python for the app and the device adapters; JavaScript for the validator (browser page plus Node CLI), both held to one set of test vectors.
-- **Still to learn (D7):** whether the start of the file hash (`98ad0ea7`) was visible on the device's data screen in test 3.
+- **What a Trezor One shows for a transaction (recorded on video by Steven, test 3 rerun):** five screens, each one confirm:
+  1. `Send message to 0xD447EB21E0845B85410bA307D0F9FD7D58Eb44A0?` (a value-0 transaction with data is labelled "message"; the person can check it goes to their own key)
+  2. `Transaction data:` then the **first 24 bytes as three lines of 16 hex characters**, then `...` and the length: `525A5332010298AD / 0EA7EC73926DE6FB / CD0EC60B7B31D53B / ... 90 bytes`
+  3. `Confirm fee  Maximum fee per gas`
+  4. `Confirm fee  Priority fee per gas`
+  5. `Confirm fee  Maximum fee` (0.032 POL in the test)
+- **D7 answered by the device:** with the binary layout (`RZS2` + verb + count, then the file hash), screen 2 shows 36 hex characters (144 bits) of the first document's own SHA-256, which the person can match against the app or any `sha256` tool. With the ASCII seal, screen 2 shows the hex of `rootz-sign/2 sign\nfor co`, which is constant and checks nothing. **Recommendation: binary, hash-first** (section 5a item 2): the device bytes are a fixed binary encoding; the readable seal (section 4) is its exact decoding, produced identically by the app and the validator. Cost: an explorer's "view input as UTF-8" no longer reads as text; the validator and the receipt do.
 
 ## 11. Risks and open questions
 
