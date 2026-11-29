@@ -256,6 +256,14 @@ Findings:
   5. `Confirm fee  Maximum fee` (0.032 POL in the test)
 - **D7 answered by the device:** with the binary layout (`RZS2` + verb + count, then the file hash), screen 2 shows 36 hex characters (144 bits) of the first document's own SHA-256, which the person can match against the app or any `sha256` tool. With the ASCII seal, screen 2 shows the hex of `rootz-sign/2 sign\nfor co`, which is constant and checks nothing. **Recommendation: binary, hash-first** (section 5a item 2): the device bytes are a fixed binary encoding; the readable seal (section 4) is its exact decoding, produced identically by the app and the validator. Cost: an explorer's "view input as UTF-8" no longer reads as text; the validator and the receipt do.
 
+## 10b. Finding: chat AIs can read Ethereum, not Polygon (Mac, 2026-11-29)
+
+Tested by the Mac for the MassTech validation: a chat AI with web access cannot read a Polygon anchor (polygon.blockscout.com API returns 403, polygonscan 403, the Blockscout transaction page is JavaScript-only). `eth.blockscout.com/api/v2/transactions/<tx>` IS readable (200, decoded fields, `raw_input`). So for "upload the file to your AI and ask", the anchor must be on Ethereum, or on a chain reader of ours that AIs can fetch.
+
+The MassTech Ethereum anchor (tx `0xf8a9305f3063091a3a26de28ef319bdf69bdf59617ed2e1b1a467261a31ada71`, block 26521579, 454 bytes, 39,160 gas at about 0.2 gwei, under one cent) was read back through `eth.blockscout.com/api/v2`: `raw_input` byte-identical. Note: public Ethereum RPCs differ; publicnode and cloudflare returned null receipts for older transactions, eth.drpc.org served them, and drpc refuses requests without a User-Agent.
+
+**Consequence for D4: default anchor chain = Ethereum mainnet**, Polygon optional. At current fees (0.1 to 0.3 gwei) a 120-byte binary seal costs a few cents; the app shows the cost before the device asks and refuses above a cap the person sets. The validation tool still reads by block number and works with any RPC; the receipt names a public reader an AI can fetch (`eth.blockscout.com/api/v2/transactions/<tx>`).
+
 ## 11. Risks and open questions
 
 - **R1. What the Trezor shows for transaction data.** If only size and hex, the act is read in the app's window. Measure in the spike. The EIP-191 option puts the seal's words on the device itself.
