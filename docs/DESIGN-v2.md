@@ -263,7 +263,32 @@ Tested by the Mac for the MassTech validation: a chat AI with web access cannot 
 
 The MassTech Ethereum anchor (tx `0xf8a9305f3063091a3a26de28ef319bdf69bdf59617ed2e1b1a467261a31ada71`, block 26521579, 454 bytes, 39,160 gas at about 0.2 gwei, under one cent) was read back through `eth.blockscout.com/api/v2`: `raw_input` byte-identical. Note: public Ethereum RPCs differ; publicnode and cloudflare returned null receipts for older transactions, eth.drpc.org served them, and drpc refuses requests without a User-Agent.
 
-**Consequence for D4: default anchor chain = Ethereum mainnet**, Polygon optional. At current fees (0.1 to 0.3 gwei) a 120-byte binary seal costs a few cents; the app shows the cost before the device asks and refuses above a cap the person sets. The validation tool still reads by block number and works with any RPC; the receipt names a public reader an AI can fetch (`eth.blockscout.com/api/v2/transactions/<tx>`).
+~~Consequence for D4: default anchor chain = Ethereum mainnet.~~ **WITHDRAWN the same day (Steven, 2026-11-29):** "We built node.rootz.global exactly for that purpose, to have a public validator that was built on Polygon versus built on Ethereum, also reducing the cost ... right now I don't have the resources to run an Ethereum node." Switching to Ethereum because third-party explorers refuse chat AIs answered the wrong question: the fix is a door on our own node, not a different chain. See section 10c.
+
+## 10c. The validator is node.rootz.global (D4, settled)
+
+**D4: anchors go on Polygon (chain 137), read and witnessed by node.rootz.global.** Ethereum stays an optional extra witness for a counterparty who insists on it (the MassTech mainnet anchor is an example), never the default.
+
+What the node already is (repo `rootz-global/rootz-wrapped-node`, skill `rootz-node`, live 2026-11-29):
+
+- **Signed answers.** Every JSON-RPC answer can carry an envelope (`x-rootz-sign: v1`): ed25519 + P-256 over JCS of the envelope; the keyset is bound to the node's TPM certification; `payload.hash` commits to the exact response bytes. Verification from the spec alone: `GET /verify`, vectors at `GET /verify/vectors.json`.
+- **Honest limits.** Software vTPM (`oci-vtpm-swtpm`), PCRs frozen at boot, `bor` not in the measured set; Oracle's certificate carries identity, not integrity. `GET /status.json` reports each check, worst-wins, and "a check that could not run reports unknown, never ok".
+- **A null is not a no.** Past the transaction-hash index horizon, a null is reported UNKNOWN (`GET /tx-index-horizon`). On 2026-11-29 the horizon reached block 90,172,929 (about 8 million blocks, roughly 200 days), and the service has a required floor at Rootz Corp's anchor block 95,373,872 (`ROOTZ_TX_HORIZON_FLOOR_BLOCK`), reported "degraded" before it is breached.
+- **All blocks are kept.** Blocks back to 10,000,000 (January 2021) are served in full; only the tx-hash index and old state are windowed. So reading an anchor by block number works for all history, which is why rootz-sign always reads by block.
+- **A committed index with proved absence** (six V6 keyspaces) and an MCP door (`POST /mcp`).
+
+What rootz-sign now does with it (built 2026-11-29):
+
+- **Node witness in every Polygon receipt.** At anchoring time the app asks the node for the transaction with signing on, and stores the response bytes and envelope headers in `anchor.node_witness`. Captured then, because keysets rotate hourly and envelopes expire in minutes. The validator checks both signatures, the keyset against the certification digest, the body commitment, and that the witnessed transaction is the anchor (sender, data). It says what this proves (the node returned these bytes then) and not (consensus, runtime integrity; the certification's RSA signature is not yet checked). All five earlier Polygon acts were witnessed retroactively (`python -m rootzsign witness`).
+- **MetaMask on Polygon through our node.** If a wallet has no Polygon network, the page offers one whose RPC is node.rootz.global.
+
+What the node still needs for "ask your AI" (proposals for `rootz-wrapped-node`; deployed infrastructure, so Steven/Michael decide, and deploy via git):
+
+1. **A GET door a chat AI can fetch**: e.g. `GET /tx/{block}/{hash}` returning the transaction (from, to, value, input, block time, status) as JSON with the signed envelope, read by block so it works past the horizon. Chat AIs fetch with GET; the node's chain reads are POST-only today, which is why the Mac's test found no readable Polygon source.
+2. **An MCP tool for the same read** (`polygon_tx_by_block`) beside the eight existing tools, for AI clients that speak MCP.
+3. **Stop pruning the tx-hash index**: `txlookuplimit = 0` + rebuild, already item 19 in `spec/REMEDIATION-2026-09-15.md` (Michael, ~3 days). Steven, 2026-11-29: "clearly we need to build a node that's not pruning."
+4. **Optional, product-shaped: a `rootz.sign.anchors` keyspace** in the committed index (transactions whose data starts `RZS2`, keyed by signer), so "has this key ever sealed X?" gets a proved answer, including proved absence.
+5. Related, Steven's own open item 23 in the same remediation list: "issue the CorpID authorization over the node's root".
 
 ## 11. Risks and open questions
 
@@ -274,5 +299,6 @@ The MassTech Ethereum anchor (tx `0xf8a9305f3063091a3a26de28ef319bdf69bdf59617ed
 - **R5. No revocation convention yet** (Rootz-ASK `consent/private/key-management-lineage.md:375`). Until `revoke` exists, the scan reports "review" on anything touching the key.
 - **R6. Validity comes only from the grant**, never from the receipt (v1 `verify.mjs:111-112` falls back to the proof's own window; v2 must not).
 - **R7. An AI shortening the answer.** A validating AI may say "verified". The tool's output leads with the level and the not-proven list, and its wording follows LANGUAGE.md, to make an honest short summary the easy one.
+- **R10. Re-learning our own estate.** This design twice reached for an outside answer (Ethereum + Blockscout) to a problem node.rootz.global was built to solve. Rule for this project: before choosing a chain, reader or validator, read the `rootz-node` skill and `rootz-wrapped-node/AI_CONTEXT.md` (position H01, work from our inventory).
 - **R9. One public indexer is a single point of failure for "ask your AI".** The first live v2 anchor (design-doc timestamp, Ethereum block 26521655, tx `0x20b12431…98df`, 2026-11-29 14:57 UTC) was read back by block through two RPCs, but `eth.blockscout.com/api/v2` still returned 404 for the block and the transaction 15 minutes later, while it served block 26521579 within a minute. Phase 1 therefore needs a public validation endpoint of our own that chat AIs can fetch (GET, JSON, reads by block with RPC fallbacks), and receipts should list more than one reader. The validator itself never depends on an indexer.
 - **R8. Fix in corpid:** hello.js `:236` and hello.html `:152` say "Ethereum" for the Polygon anchor.

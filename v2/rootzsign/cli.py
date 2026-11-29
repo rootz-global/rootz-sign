@@ -236,6 +236,23 @@ def cmd_history(args):
     emit(args, rows, text)
 
 
+def cmd_witness(args):
+    """Add node.rootz.global witnesses to Polygon anchors that lack one (works while the node's tx index reaches them)."""
+    done = []
+    for r in store.receipts():
+        changed = False
+        for a in r.get("anchors", []):
+            if a["chain_id"] == 137 and (not a.get("node_witness") or "error" in a["node_witness"]):
+                a["node_witness"] = acts.try_witness(a["tx"])
+                changed = True
+                done.append((r["seal_id"][:23], a["block"], "ok" if "error" not in a["node_witness"] else a["node_witness"]["error"]))
+                time.sleep(3)   # the node rate-limits loops
+        if changed:
+            store.save_receipt(r["seal_id"], r)
+            store.log("witnessed", seal_id=r["seal_id"])
+    emit(args, done, "\n".join(f"{s}  block {b}: {st}" for s, b, st in done) or "every Polygon anchor already has a witness")
+
+
 def cmd_devices(args):
     prof = store.profile()
     dev = _device(prof)
@@ -251,11 +268,12 @@ def main(argv=None):
     p = sp.add_parser("profile"); p.add_argument("--set", nargs="*"); p.set_defaults(f=cmd_profile)
     p = sp.add_parser("seal"); p.add_argument("files", nargs="+"); p.add_argument("--act", default="sign", choices=sorted(S.VERBS))
     p.add_argument("--for", dest="for_"); p.add_argument("--label"); p.set_defaults(f=cmd_seal)
-    p = sp.add_parser("anchor"); p.add_argument("seal"); p.add_argument("--chain", type=int, default=1, choices=sorted(chain.CHAINS)); p.set_defaults(f=cmd_anchor)
+    p = sp.add_parser("anchor"); p.add_argument("seal"); p.add_argument("--chain", type=int, default=137, choices=sorted(chain.CHAINS)); p.set_defaults(f=cmd_anchor)
     p = sp.add_parser("sign"); p.add_argument("seal"); p.set_defaults(f=cmd_sign)
     p = sp.add_parser("verify"); p.add_argument("target"); p.add_argument("--file", nargs="*"); p.set_defaults(f=cmd_verify)
     p = sp.add_parser("history"); p.set_defaults(f=cmd_history)
     p = sp.add_parser("devices"); p.set_defaults(f=cmd_devices)
+    p = sp.add_parser("witness"); p.set_defaults(f=cmd_witness)
     p = sp.add_parser("page"); p.add_argument("--no-browser", action="store_true")
     p.set_defaults(f=lambda a: __import__("rootzsign.page", fromlist=["run"]).run(not a.no_browser))
     p = sp.add_parser("backfill"); p.set_defaults(f=lambda a: __import__("rootzsign.backfill", fromlist=["run"]).run(a))

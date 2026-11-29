@@ -103,6 +103,13 @@ def verify(receipt: dict, files=(), current=True, hashes=()):
                                    f"status {st or 'not served by this reader'}; to {tx['to']}")
             if res == "pass":
                 act_time = ts if act_time is None else min(act_time, ts)
+            w = a.get("node_witness")
+            if w and "error" not in w:
+                from . import witness
+                wr, wd = witness.check(w, a["tx"], signer, seal_bytes)
+                _check(out, name + ": node witness", wr, wd)
+            elif a["chain_id"] == 137:
+                _check(out, name + ": node witness", "not-examined", (w or {}).get("error") or "no node witness in the receipt")
         except chain.ChainError as e:
             _check(out, name, "unknown", str(e))
     sig = receipt.get("signature")

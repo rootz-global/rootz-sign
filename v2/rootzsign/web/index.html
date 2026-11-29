@@ -70,8 +70,8 @@ a { color: var(--accent); }
       <div class="note" id="sealmeta"></div>
     </div>
     <div class="row" style="margin-top:14px">
-      <button id="trezor">Sign with my Trezor (Ethereum)</button>
-      <button id="mmtx" class="secondary">Send with MetaMask (Ethereum)</button>
+      <button id="trezor">Sign with my Trezor (Polygon)</button>
+      <button id="mmtx" class="secondary">Send with MetaMask (Polygon)</button>
       <button id="mmsig" class="secondary">Sign a message with MetaMask (free, no chain record)</button>
     </div>
     <div class="status" id="status"></div>
@@ -171,8 +171,8 @@ async function poll(job, done) {
 $("trezor").onclick = async () => {
   $("status").textContent = "Look for the review window on your desktop (it may be behind this browser), then confirm on your Trezor (5 screens).";
   try {
-    const {job} = await api("/api/anchor-trezor", {seal_id: seal.seal_id, chain: 1});
-    await poll(job, (r) => { $("status").innerHTML = `<span class="pass">Recorded on Ethereum, block ${r.anchor.block}.</span>`; });
+    const {job} = await api("/api/anchor-trezor", {seal_id: seal.seal_id, chain: 137});
+    await poll(job, (r) => { $("status").innerHTML = `<span class="pass">Recorded on Polygon, block ${r.anchor.block}, witnessed by node.rootz.global.</span>`; });
     load();
   } catch (e) { $("status").innerHTML = `<span class="fail">${esc(e.message)}</span>`; }
 };
@@ -187,13 +187,18 @@ $("mmtx").onclick = async () => {
   try {
     const acct = await mmAccount();
     const pre = await api("/api/precheck", {seal_id: seal.seal_id, signer: acct});
-    if ((await window.ethereum.request({method: "eth_chainId"})) !== "0x1")
-      await window.ethereum.request({method: "wallet_switchEthereumChain", params: [{chainId: "0x1"}]});
+    if ((await window.ethereum.request({method: "eth_chainId"})) !== "0x89") {
+      try { await window.ethereum.request({method: "wallet_switchEthereumChain", params: [{chainId: "0x89"}]}); }
+      catch (e) {   // Polygon not configured in this wallet: offer it with Rootz's measured node as the RPC
+        await window.ethereum.request({method: "wallet_addEthereumChain", params: [{chainId: "0x89", chainName: "Polygon (node.rootz.global)",
+          nativeCurrency: {name: "POL", symbol: "POL", decimals: 18}, rpcUrls: ["https://node.rootz.global/"], blockExplorerUrls: ["https://polygonscan.com"]}]});
+      }
+    }
     $("status").textContent = "Confirm in MetaMask: a transaction to your own address, value 0, with the seal as data.";
     const tx = await window.ethereum.request({method: "eth_sendTransaction", params: [{from: acct, to: acct, value: "0x0", data: pre.seal_hex}]});
     $("status").textContent = `Sent ${tx}. Waiting for a block, then reading it back...`;
-    const {job} = await api("/api/record-anchor", {seal_id: seal.seal_id, chain: 1, tx, signer: acct});
-    await poll(job, (r) => { $("status").innerHTML = `<span class="pass">Recorded on Ethereum, block ${r.anchor.block}.</span>`; });
+    const {job} = await api("/api/record-anchor", {seal_id: seal.seal_id, chain: 137, tx, signer: acct});
+    await poll(job, (r) => { $("status").innerHTML = `<span class="pass">Recorded on Polygon, block ${r.anchor.block}, witnessed by node.rootz.global.</span>`; });
     load();
   } catch (e) { $("status").innerHTML = `<span class="fail">${esc(e.message)}</span>`; }
 };

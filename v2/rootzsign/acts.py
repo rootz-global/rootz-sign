@@ -103,8 +103,20 @@ def wait_and_read_back(cid, tx_hash, signer, b, timeout=600):
     if problems:
         store.log("anchor-mismatch", seal_id=S.seal_id(b), tx=tx_hash, block=blk, problems=problems)
         raise ActError("read back from block %d does not match: %s" % (blk, "; ".join(problems)))
-    return {"chain_id": cid, "block": blk, "tx": tx_hash, "block_time": _iso(ts),
-            "public_reader": c["public_reader"].format(tx=tx_hash) if c["public_reader"] else None}
+    anchor = {"chain_id": cid, "block": blk, "tx": tx_hash, "block_time": _iso(ts),
+              "public_reader": c["public_reader"].format(tx=tx_hash) if c["public_reader"] else None}
+    if cid == 137:
+        anchor["node_witness"] = try_witness(tx_hash)
+    return anchor
+
+
+def try_witness(tx_hash):
+    """node.rootz.global's signed reading, captured now (its keysets rotate hourly). A failure is recorded, never fatal."""
+    from . import witness
+    try:
+        return witness.capture(tx_hash)
+    except Exception as e:
+        return {"error": f"witness not captured: {e}"}
 
 
 def record_external_anchor(seal_ref, cid, tx_hash, signer, device):

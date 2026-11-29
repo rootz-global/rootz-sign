@@ -94,7 +94,7 @@ def _precheck(body):
 
 def _trezor(body):
     cmd = [sys.executable, "-m", "rootzsign", "--json", "anchor", body["seal_id"].removeprefix("sha256:")[:16],
-           "--chain", str(int(body.get("chain", 1)))]
+           "--chain", str(int(body.get("chain", 137)))]
     p = subprocess.run(cmd, cwd=str(Path(__file__).parent.parent), capture_output=True, text=True, timeout=1200)
     try:
         return json.loads(p.stdout)
