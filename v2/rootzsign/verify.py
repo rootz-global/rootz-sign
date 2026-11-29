@@ -45,7 +45,8 @@ def _exec_success_topic():
     return "0x" + keccak(text="ExecutionSuccess(bytes32,uint256)").hex()
 
 
-def verify(receipt: dict, files=(), current=True):
+def verify(receipt: dict, files=(), current=True, hashes=()):
+    """files: paths to hash here; hashes: [(name, sha256hex)] already hashed elsewhere (e.g. in the browser)."""
     out = []
     signer = receipt["signer"]
     seal_bytes = bytes.fromhex(receipt["seal_hex"].removeprefix("0x"))
@@ -69,10 +70,10 @@ def verify(receipt: dict, files=(), current=True):
                f"legacy text seal, {len(seal_bytes)} bytes, sha256 {receipt['seal_id'][7:23]}...; text matches bytes: {same}")
 
     # 2. documents
-    if not files:
+    docs = [(p, S.file_sha256(p)) for p in files] + [(n, h.lower()) for n, h in hashes]
+    if not docs:
         _check(out, "documents", "not-examined", "no files supplied; supply them to check their hashes against the seal")
-    for path in files:
-        h = S.file_sha256(path)
+    for path, h in docs:
         if decoded and not decoded["manifest"]:
             ok = h in decoded["hashes"]
         elif decoded and decoded["manifest"]:

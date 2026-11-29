@@ -15,7 +15,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import chain, seal as S, store, verify as V
+from . import acts, chain, seal as S, store, verify as V
 
 DEFAULT_CAP = {1: 0.0005, 137: 0.2}   # most the app will let one act cost, in the chain's coin, unless the profile says otherwise
 
@@ -65,27 +65,10 @@ def _corp_for(prof):
 def cmd_seal(args):
     prof = store.profile()
     files = [(Path(f).name, S.file_sha256(f)) for f in args.files]
-    if args.for_ in ("profile", None):
-        for_ = None if args.act == "timestamp" else _corp_for(prof)
-    else:
-        for_ = S.parse_for(args.for_)
-    manifest = None
-    if len(files) > 4:
-        manifest = S.manifest_text(files)
-        hashes, is_m = [S.hashlib.sha256(manifest.encode()).hexdigest()], True
-    else:
-        hashes, is_m = [h for _, h in files], False
     try:
-        b = S.encode(args.act, hashes, for_, args.label or "", is_m)
+        sid, b, meta = acts.make_seal(prof, files, args.act, args.for_, args.label or "")
     except S.SealError as e:
         fail(args, str(e))
-    d = S.decode(b)
-    sid = S.seal_id(b)
-    corp = (prof.get("authority") or {}).get("corporation", {}).get("legal_name") if for_ else None
-    meta = {"files": [{"name": n, "sha256": h} for n, h in files], "manifest": manifest, "act": args.act,
-            "for": S.for_text(for_), "label": args.label or "", "seal_text": S.render(d), "meaning": S.meaning(d, corp)}
-    store.save_seal(sid, b, meta)
-    store.log("sealed", seal_id=sid, act=args.act, files=meta["files"], label=meta["label"], bytes=len(b))
     text = (f"seal {sid}  ({len(b)} bytes)\n\n{meta['seal_text']}\n\nMeaning: {meta['meaning']}\n\n"
             f"Your Trezor's data screen will show:\n  " + "\n  ".join(S.device_preview(b)) +
             f"\n\nNext: python -m rootzsign anchor {sid[7:19]}")
@@ -178,53 +161,21 @@ def cmd_anchor(args):
     h = chain.rpc(cid, "eth_sendRawTransaction", ["0x" + raw.hex()], send=True)
     store.log("broadcast", seal_id=sid, chain_id=cid, tx=h)
     print(f"broadcast {h}; waiting for a block ...", file=sys.stderr, flush=True)
-    rc = None
-    for _ in range(int(600 / c["block_secs"]) + 10):
-        time.sleep(max(2, c["block_secs"] / 2))
-        try:
-            rc = chain.receipt(cid, h)
-        except chain.ChainError:
-            rc = None
-        if rc:
-            break
-    if not rc:
-        fail(args, f"no receipt yet for {h}; run again later: python -m rootzsign verify {sid[7:19]}", 3)
-    blk = int(rc["blockNumber"], 16)
-    tx, ts = chain.tx_in_block(cid, blk, h)
-    if bytes.fromhex(tx["input"][2:]) != b or rc["status"] != "0x1":
-        store.log("anchor-mismatch", seal_id=sid, tx=h, block=blk)
-        fail(args, f"read back from block {blk} does not match the seal (status {rc['status']})")
-    anchor = {"chain_id": cid, "block": blk, "tx": h, "block_time": V._iso(ts),
-              "public_reader": c["public_reader"].format(tx=h) if c["public_reader"] else None}
+    try:
+        anchor = acts.wait_and_read_back(cid, h, signer, b)
+    except acts.ActError as e:
+        fail(args, f"{e}; check later: python -m rootzsign verify {sid[7:19]}", 3)
     store.log("confirmed", seal_id=sid, **anchor)
     r = _receipt(b, meta, prof, anchor=anchor, device_display=TREZOR_ONE_DISPLAY)
     path = store.save_receipt(sid, r)
     emit(args, {"seal_id": sid, "anchor": anchor, "receipt": str(path)},
-         f"anchored: {c['name']} block {blk}, tx {h}, {V._iso(ts)}\nreceipt: {path}")
+         f"anchored: {c['name']} block {anchor['block']}, tx {h}, {anchor['block_time']}\nreceipt: {path}")
 
 
 def _receipt(b, meta, prof, anchor=None, signature=None, device_display=None):
-    sid = S.seal_id(b)
-    try:
-        r, _ = store.load_receipt(sid)
-    except KeyError:
-        d = S.decode(b)
-        a = dict(prof.get("authority") or {}) if d["for"] else {"level": 0}
-        r = {"format": "rootz-sign/2 receipt", "seal_kind": "rzs2", "seal_id": sid, "seal_hex": "0x" + b.hex(),
-             "seal_text": meta["seal_text"], "act": meta["act"], "act_meaning": meta["meaning"], "files": meta["files"],
-             "manifest": meta.get("manifest"), "signer": prof["signer"], "anchors": [], "signature": None,
-             "authority": a, "device": {**(prof.get("device") or {}), "display": device_display},
-             "note": None,
-             "validation": ("A validator decodes seal_hex (rootz-sign/2, see SPEC) and compares it with seal_text; hashes each "
-                            "document and looks for it in the seal; reads each anchor's block by number and compares the "
-                            "transaction's sender and data with signer and seal_hex; and reads the authority grant on its "
-                            "chain, judging it as of the anchor's block time. Tools: python -m rootzsign verify; "
-                            "public_reader URLs are readable by chat AIs.")}
-    if anchor:
-        r["anchors"] = [x for x in r["anchors"] if x["tx"] != anchor["tx"]] + [anchor]
-    if signature:
-        r["signature"] = signature
-    return r
+    d = S.decode(b)
+    return acts.build_receipt(b, meta, prof["signer"], acts.authority_for(prof, d, prof["signer"]),
+                              {**(prof.get("device") or {}), "display": device_display}, anchor=anchor, signature=signature)
 
 
 # ---------- sign (EIP-191, optional) ----------
@@ -305,6 +256,8 @@ def main(argv=None):
     p = sp.add_parser("verify"); p.add_argument("target"); p.add_argument("--file", nargs="*"); p.set_defaults(f=cmd_verify)
     p = sp.add_parser("history"); p.set_defaults(f=cmd_history)
     p = sp.add_parser("devices"); p.set_defaults(f=cmd_devices)
+    p = sp.add_parser("page"); p.add_argument("--no-browser", action="store_true")
+    p.set_defaults(f=lambda a: __import__("rootzsign.page", fromlist=["run"]).run(not a.no_browser))
     p = sp.add_parser("backfill"); p.set_defaults(f=lambda a: __import__("rootzsign.backfill", fromlist=["run"]).run(a))
     for s in sp.choices.values():
         s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
