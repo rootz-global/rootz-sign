@@ -79,7 +79,7 @@ sha256:ae7a3f18774f5c318d0869a2cd0b71f1fc75aae2e899a10bf26a9cd26c75f05f
 MassTech RFI 2027-JAII-02
 ```
 
-235 bytes, instead of 865. Rules:
+245 bytes, instead of 865. Rules:
 
 - **Line 1, the act:** `rootz-sign/2 <verb>`. Each verb has one published meaning, in full words, in this spec (D4). The app shows the full sentence before the device asks; the receipt carries it; the validator regenerates it from the verb, so the short form and the long form cannot drift.
   - `sign`: "I, acting for the corporation named below under the authority it has given me, sign and adopt the documents with these hashes."
@@ -107,7 +107,7 @@ Derived facts never enter signed bytes (AUTHORITY-INTERFACE §3.7).
 **Default: one anchor transaction** from the signer key to itself, value 0, data = the seal bytes, on Polygon. A transaction is already signed by the key, so it is the signature and the timestamp at once: one confirmation sequence, about 0.01 to 0.02 POL.
 
 - The Trezor shows the recipient, amount and fee, and the data as a size and hex. **The person reads the act in the app's window** (the full sentence, for whom, the file names and hashes), opened at the moment the device asks. To measure in the spike: the exact screens and button presses on the Trezor One.
-- **Optional: a message signature** (EIP-191 `personal_sign` over the seal) when no chain write is wanted. The Trezor One shows the seal's own text (235 bytes is a few screens; it refuses more than 1024).
+- **Optional: a message signature** (EIP-191 `personal_sign` over the seal) when no chain write is wanted. The Trezor One shows the seal's own text (245 bytes is a few screens; it refuses more than 1024).
 - `authorize` lines for keys keep their existing form (Rootz-ASK `orders/deploy/anchor-lines.mjs:27`, verified by `orders/packages/verifier/src/anchor.ts:31-71`).
 
 ## 6. The receipt
@@ -208,7 +208,7 @@ Missing everywhere: a direct hardware-wallet driver (corpid and V6 reach the Tre
 
 ## 10. Plan
 
-- **Spike (D3), about an hour, Trezor connected.** Node: `@trezor/connect` over Node USB (no Trezor Suite), and an install check of `@ledgerhq/hw-app-eth` + `hw-transport-node-hid`. Python: trezorlib, and a Ledger library install check. On the Trezor: read the D44 address, then send one 235-byte seal as a test transaction (Steven confirms and counts the screens). Compare install size, Trezor One PIN handling, and the press count. Steven picks.
+- **Spike (D3), about an hour, Trezor connected.** Node: `@trezor/connect` over Node USB (no Trezor Suite), and an install check of `@ledgerhq/hw-app-eth` + `hw-transport-node-hid`. Python: trezorlib, and a Ledger library install check. On the Trezor: read the D44 address, then send one 245-byte seal as a test transaction (Steven confirms and counts the screens). Compare install size, Trezor One PIN handling, and the press count. Steven picks.
 - **Phase 0.** The spec (seal, verbs, receipt, request) with test vectors from the real events. CLI `profile`, `seal`, `anchor`, `sign`, `verify`, `history`, `devices`, `import` with the Trezor adapter. Backfill. Done when: a new request goes seal, anchor, verify, receipt with no hand-written script, and the validator reports Rootz as level 1, text-parsed, scope "secure messages", for the recipient to judge.
 - **Phase 1.** Local page (file picker, the act in words, one button, history). Static validation page. Public MCP validation tool.
 - **Phase 2, at home.** Ledger adapter on the same vectors. Decide D6.
