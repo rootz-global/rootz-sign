@@ -54,6 +54,11 @@ ACTS = [
          ("IN", "2add68ca46f4c4dc029e348544f64e19fe20d84871661d7af4e5aaaba5123e2b"),
          ("NE", "67225f028eef86187ab0a7c1c88bdfce2f1f642a101e64f43218a4007450b643")]],
      "signature": "0x1405b25b2265b1b9385ad4790970e34d0cb416fb87c390754c8b3fc7e97481703277a5e51cff1eae20c27880453f0732eb36b1fe6aa2c8d55680dbe233bcee781b"},
+    {"chain_id": 137, "tx": "0x66a40a68bdca71233d3382da15ef528413355924c5e8e8b3eb29a3034f9bcd23", "block": 98203362, "act": "statement",
+     "note": "Letters to 2 state filing offices (OK ME), compact statement",
+     "files": [{"name": "Rootz-letter-OK.pdf", "sha256": "75b7e64d355cc12de354656633173d8e4d2e1c8a8387dd5fce040333cac2b5aa"},
+               {"name": "Rootz-letter-ME.pdf", "sha256": "facc9bce9c2f150f44a5da27dd5a72cdbe10c4374b2389d4ac08351a2ce530f2"}],
+     "signature": "0xc4b25f743878ff9a888b29222c64db494a37899ce9231028295663e06f2bba490abd5f9c060404e2d59355dec512553e6e310fcfe4b6d13fb606ff117bbbb4db1c"},
 ]
 
 
