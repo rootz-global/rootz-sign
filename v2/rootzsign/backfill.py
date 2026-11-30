@@ -13,6 +13,8 @@ D44 = "0xD447EB21E0845B85410bA307D0F9FD7D58Eb44A0"
 H_CP = "98ad0ea7ec73926de6fbcd0ec60b7b31d53b123270d36aa9769c48463d9a46e0"
 H_AA = "ae7a3f18774f5c318d0869a2cd0b71f1fc75aae2e899a10bf26a9cd26c75f05f"
 MASSTECH_FILES = [{"name": "MassTech-AI-Challenge-Concept-Paper.pdf", "sha256": H_CP}, {"name": "Attachment-A-Signed.pdf", "sha256": H_AA}]
+NIST_FILES = [{"name": "Rootz-NIST-SP-1800-42-2pd-Comment.pdf", "sha256": "2702207475d7232e29597ed064824141e6a1974d42546696b25a51b6b24f36df"},
+              {"name": "Rootz-NCCoE-Agentic-Identity-Note.pdf", "sha256": "8dcf7dd06106a54dd3dd8f8ae19ee86caba4189f2f135b79d5a05766ed0e873d"}]
 
 ACTS = [
     {"chain_id": 1, "tx": "0x3154ea74b4faaef3d0408f7ac08d06fc6405731ac79a064a639037a83434c1ab", "act": "authorize",
@@ -31,6 +33,9 @@ ACTS = [
      "signature": "0xc8dda997a6bb5246b70a04bfad33d842ce3839679c9337e6d19930cba3d4d27f0d55b5d82d09436ef66f8f3c9570ac1a8895d144080cbda7964298f8c8a063fe1b"},
     {"chain_id": 1, "tx": "0xf8a9305f3063091a3a26de28ef319bdf69bdf59617ed2e1b1a467261a31ada71", "block": 26521579, "act": "statement",
      "note": "MassTech RFI: Ethereum witness readable by chat AIs", "files": MASSTECH_FILES, "signature": None},
+    {"chain_id": 137, "tx": "0x4c4924b79d4a893ea82855c18f0d8ed5996ee7ffc756d6b927989ff8c5c060a2", "block": 98196299, "act": "statement",
+     "note": "NIST NCCoE submissions (SP 1800-42 2pd comment + agentic identity note) signed statement", "files": NIST_FILES,
+     "signature": "0xd739c814f8c04e2ae7a295aeb21c4c24278dbaafe167cb0b6242e25190f43c39185b9250b0fbd26b011d7db7f5039d10389f60e4d438fca1a61fc5a918bb5a611b"},
 ]
 
 
