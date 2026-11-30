@@ -40,6 +40,20 @@ ACTS = [
      "note": "Rhode Island Department of State paper 'Proving which filings are real' signed statement",
      "files": [{"name": "Proving-which-filings-are-real.pdf", "sha256": "6a425535909e79dad0f8fefd76aa4f880ce355b339be82c81ac441b5b80c994d"}],
      "signature": "0xddb9696c49f8123a3b9604df2093eaf6a936b4e690ebfb2f78609d713b05571672daad742786560113828b3380f7f1dc70b37c23267d092255f4c0bcf168ff1e1c"},
+    {"chain_id": 137, "tx": "0xd403fb857d2369f9dd4fbca27b90a6dc25a8b37d3857b903eaa7f2438257c884", "block": 98202852, "act": "statement",
+     "note": "Letters to 10 state filing offices (NH VT UT WY TN NV AZ MD IN NE), compact statement",
+     "files": [{"name": f"Rootz-letter-{st}.pdf", "sha256": h} for st, h in [
+         ("NH", "a7fc1a5e39cbec4c2a19059b4f5654702a43e9e48e6bef61f3209e706a81d3ad"),
+         ("VT", "d414972d9abfc04747ec57427a97b3b9b7d4196825c0d58ce526119bcc079ff8"),
+         ("UT", "1bbac3babdaa8a1ab7d1317aa520c1294a2435be1e77d0288b46130b91aa8d4b"),
+         ("WY", "851ffbd727e5aaf54e427162b10cee843a315bc38d7ca87298cc0573942a9769"),
+         ("TN", "6cf321e1b27d390053fcb0c373edeea1cccf2264598ed40473487497bc496f5d"),
+         ("NV", "3e5f21fdc6c935a811e0941d70066f38e3105d5f29490d54cca404f6a5091369"),
+         ("AZ", "2e4f28b3be1490262233426350f877dc713cbaa2dc15ee62ab1e9846ef97589a"),
+         ("MD", "889f285e4ec14dff6598480bc5f3d78a374e1a99e3abdd29a77c3dabf7d3b9e3"),
+         ("IN", "2add68ca46f4c4dc029e348544f64e19fe20d84871661d7af4e5aaaba5123e2b"),
+         ("NE", "67225f028eef86187ab0a7c1c88bdfce2f1f642a101e64f43218a4007450b643")]],
+     "signature": "0x1405b25b2265b1b9385ad4790970e34d0cb416fb87c390754c8b3fc7e97481703277a5e51cff1eae20c27880453f0732eb36b1fe6aa2c8d55680dbe233bcee781b"},
 ]
 
 
