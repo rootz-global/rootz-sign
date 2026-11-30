@@ -36,6 +36,10 @@ ACTS = [
     {"chain_id": 137, "tx": "0x4c4924b79d4a893ea82855c18f0d8ed5996ee7ffc756d6b927989ff8c5c060a2", "block": 98196299, "act": "statement",
      "note": "NIST NCCoE submissions (SP 1800-42 2pd comment + agentic identity note) signed statement", "files": NIST_FILES,
      "signature": "0xd739c814f8c04e2ae7a295aeb21c4c24278dbaafe167cb0b6242e25190f43c39185b9250b0fbd26b011d7db7f5039d10389f60e4d438fca1a61fc5a918bb5a611b"},
+    {"chain_id": 137, "tx": "0xa14867440709275170f5193b397c3a47830941788efdf3f22717bcff32df5bb0", "block": 98201850, "act": "statement",
+     "note": "Rhode Island Department of State paper 'Proving which filings are real' signed statement",
+     "files": [{"name": "Proving-which-filings-are-real.pdf", "sha256": "6a425535909e79dad0f8fefd76aa4f880ce355b339be82c81ac441b5b80c994d"}],
+     "signature": "0xddb9696c49f8123a3b9604df2093eaf6a936b4e690ebfb2f78609d713b05571672daad742786560113828b3380f7f1dc70b37c23267d092255f4c0bcf168ff1e1c"},
 ]
 
 
